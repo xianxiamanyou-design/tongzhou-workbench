@@ -1,0 +1,6 @@
+{
+  "name": "@relay/server",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0"
+}

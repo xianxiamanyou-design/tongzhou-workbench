@@ -1,0 +1,26 @@
+export type ReleaseTarget = 'darwin-arm64' | 'darwin-x64' | 'win32-x64';
+export type ReleaseFile = {path: string; size: number; sha256: string; mode: number};
+export type RuntimePin = {version: string; archive: string; url: string; sha256: string};
+export type ReleaseManifest = {
+  format: 'tongzhou-platform-release'; schemaVersion: 1; releaseId: string; version: string;
+  target: ReleaseTarget; node: RuntimePin; sourceHash: string; createdAt: string;
+  entrypoint: string; files: ReleaseFile[];
+};
+export const releaseTargets: readonly ReleaseTarget[];
+export const releaseLimits: {files: number; fileBytes: number; totalBytes: number};
+export function releasePath(path: string): string;
+export function sha256(bytes: Buffer): string;
+export function canonicalFiles(files: ReleaseFile[]): ReleaseFile[];
+export function releaseSourceHash(files: ReleaseFile[]): string;
+export function parseReleaseManifest(raw: unknown): ReleaseManifest;
+export function releaseRegularFile(path: string, limit?: number): Promise<Buffer>;
+export function verifyReleaseBundle(directory: string): Promise<{manifest: ReleaseManifest; sourceDirectory: string; signatureVerified: false}>;
+export const verifyPackage: typeof verifyReleaseBundle;
+export type PreparedDependencyBinding = {schemaVersion:1;sha256:string;fileCount:number;totalBytes:number};
+export type PreparedRuntimeBinding = {version:string;target:ReleaseTarget;sha256:string;archiveHash:string};
+export type PreparedReceipt = {format:'tongzhou-prepared-release';schemaVersion:2;releaseId:string;sourceHash:string;target:ReleaseTarget;nodeVersion:string;builtFiles:{path:string;size:number;sha256:string}[];dependencies:PreparedDependencyBinding;runtime:PreparedRuntimeBinding};
+export function preparedDependencyBinding(directory: string, manifest: ReleaseManifest): Promise<PreparedDependencyBinding>;
+export function relocatePreparedDependencyLinks(directory:string,previousDirectory:string):Promise<void>;
+export function verifyPinnedRuntime(runtime: string, target: ReleaseTarget): Promise<PreparedRuntimeBinding>;
+export function verifyPinnedNpm(runtime:string,target:ReleaseTarget):Promise<string>;
+export function verifyPreparedRelease(directory: string, runtime?: string): Promise<{manifest:ReleaseManifest;sourceDirectory:string;signatureVerified:false;receipt:PreparedReceipt;receiptHash:string}>;

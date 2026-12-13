@@ -1,0 +1,6 @@
+.pending-chat-send { min-width:0; padding:10px 14px; border:1px solid var(--border); border-radius:10px; background:var(--ui-reading); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.pending-chat-send p { margin:5px 0; color:var(--muted); }
+.pending-chat-send summary { cursor:pointer; }
+.pending-chat-send pre { max-height:160px; overflow:auto; white-space:pre-wrap; font:inherit; }
+.pending-chat-send > div { display:flex; gap:8px; flex-wrap:wrap; }
+.pending-chat-send button { min-height:32px; padding:4px 8px; }

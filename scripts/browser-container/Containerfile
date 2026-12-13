@@ -1,0 +1,10 @@
+# BASE_IMAGE is an already resolved arm64 registry digest, never a project image.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+WORKDIR /app
+COPY playwright-core /app/node_modules/playwright-core
+COPY browser-runner.mjs /app/browser-runner.mjs
+COPY probe.mjs /app/probe.mjs
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+USER pwuser
+ENTRYPOINT ["node", "/app/browser-runner.mjs"]

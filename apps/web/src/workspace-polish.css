@@ -1,0 +1,56 @@
+:root {
+  --workspace-canvas: light-dark(#f4f6f9, var(--night-base));
+  --workspace-reading: light-dark(#fff, var(--night-surface));
+  --workspace-side: light-dark(#f9fafc, var(--night-surface));
+}
+:root[data-custom-background="true"] {
+  --workspace-canvas: color-mix(in srgb, var(--workspace-tint) 18%, light-dark(#f4f6f9, var(--night-base)));
+  --workspace-reading: color-mix(in srgb, var(--workspace-tint) 6%, light-dark(#fff, var(--night-surface)));
+  --workspace-side: color-mix(in srgb, var(--workspace-tint) 10%, light-dark(#f9fafc, var(--night-surface)));
+}
+:root, body, .collab-layout { background: var(--workspace-canvas); }
+.collab-side, .workspace-work-lane { background: var(--workspace-side); }
+.workspace-chat-lane, .workspace-work-heading { background: var(--workspace-reading); }
+.account-bar { background: light-dark(#1e2d3d, #15222c); box-shadow: 0 1px 0 light-dark(#28455a,#345161); gap: 12px; letter-spacing: .01em; }
+.account-bar .navigation-back { background: transparent; border-color: #ffffff24; }
+.account-bar button:hover:not(:disabled) { background: #ffffff12; }
+.account-bar button { transition: background-color 140ms ease, color 140ms ease; }
+.account-bar .account-workspaces button { border: 1px solid transparent; }
+.collab-side { padding-top: 13px; gap: 11px; }
+.collab-side > input { border-color: color-mix(in srgb, var(--border) 75%, transparent); background: light-dark(#fff, var(--night-base)); }
+.pane-resizer { background: transparent; }
+.pane-resizer::after { width: 2px; height: 32px; left: 2px; opacity: .4; }
+.pane-resizer:hover::after { opacity: 1; }
+.project-tree-heading, .tree-child, .workspace-shortcuts button, .workspace-pane-tabs button, .library-group-toggle, .library-toolbar button { transition: background-color 140ms ease, color 140ms ease; }
+.project-tree .tree-project svg { color: color-mix(in srgb, var(--green) 65%, var(--muted)); }
+.project-tree .tree-child.selected { box-shadow: inset 2px 0 0 var(--green); }
+.project-tree .tree-child:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.unified-main .collab-header h1 { font-weight: 650; letter-spacing: -.025em; }
+.workspace-chat-lane .chat-toolbar, .workspace-work-heading { border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent); }
+.appearance-controls { display: inline-flex; gap: 3px; align-items: center; flex: none; }
+.appearance-button { display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; padding: 6px; color: inherit; }
+.top-layer-popover.appearance-popover { width: min(292px, calc(100vw - 24px)); display: grid; gap: 10px; font-size: 12px; }
+.appearance-popover strong { font-size: 14px; font-weight: 650; }
+.appearance-popover p { margin: 0; }
+.appearance-popover small { line-height: 1.6; }
+.appearance-swatches { display: flex; gap: 7px; }
+.appearance-swatch { position: relative; flex: 1; min-width: 0; height: 56px; padding: 0; border: 2px solid transparent; color: #fff; font-size: 10px; border-radius: 8px; }
+.appearance-swatch[aria-pressed="true"] { border-color: var(--green); box-shadow: 0 0 0 2px light-dark(#fff,var(--night-surface)); }
+.appearance-swatch span { position: absolute; inset: auto 0 4px; }
+.appearance-swatch svg { position: absolute; top: 5px; right: 5px; }
+.swatch-雾蓝 { background: #4675a3; }.swatch-松石 { background: #327a68; }.swatch-紫灰 { background: #776596; }.swatch-石墨 { background: #667181; }
+.appearance-custom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.appearance-custom input { width: 42px; height: 30px; padding: 2px; border-radius: 7px; cursor: pointer; }
+.appearance-reset { justify-self: start; padding: 4px 0; color: var(--green); border: 0; background: transparent; font-size: 12px; }
+.login-card > .appearance-controls { justify-self: end; }
+@media (prefers-reduced-motion: no-preference) {
+  .top-layer-popover:popover-open, .project-info-modal[open] { animation: workspace-enter 150ms ease-out; }
+  @keyframes workspace-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+@media (max-width: 720px) {
+  .appearance-button { min-width: 32px; min-height: 32px; }
+  .account-bar { gap: 7px; }
+}

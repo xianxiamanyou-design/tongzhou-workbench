@@ -1,0 +1,82 @@
+/* An account-local library, not a fourth workspace panel. */
+.collab-side .project-tree { gap: 8px; }
+.library-toolbar { display: flex; gap: 4px; align-items: center; }
+.library-toolbar select { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 12px; padding: 6px; color: var(--muted); }
+.library-toolbar > button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: transparent; color: var(--muted); border: 0; }
+.project-tree .tree-filter { margin: -5px 0 2px; padding: 0 6px; font-size: 10px; gap: 6px; }
+.tree-filter select { border: 0; background: transparent; font-size: 10px; color: var(--muted); padding: 3px; }
+.library-group { min-width: 0; border-radius: 8px; }
+.library-group.drop-category { outline: 1px dashed var(--green); outline-offset: 3px; background: color-mix(in srgb, var(--green) 5%, transparent); }
+.project-tree-group.drop-before { box-shadow: 0 -2px 0 var(--green); }
+.library-group-heading { display: flex; align-items: center; gap: 3px; margin-bottom: 4px; }
+.library-group-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 6px; border: 0; background: transparent; color: var(--muted); text-align: left; font-size: 11px; letter-spacing: .03em; }
+.library-group-toggle span { flex: 1; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.library-group-toggle small { font-size: 10px; font-variant-numeric: tabular-nums; opacity: .75; }
+.category-menu, .project-tree-heading .tree-project-menu { width: 26px; height: 28px; flex: none; border: 0; padding: 4px; color: var(--muted); background: transparent; opacity: .6; }
+.project-tree-heading:hover .tree-project-menu, .library-group-heading:hover .category-menu, .category-menu:focus-visible, .tree-project-menu:focus-visible { opacity: 1; }
+.library-group-projects { display: grid; gap: 5px; }
+.project-tree-heading [aria-current="true"] { color: var(--green); }
+.project-tree-heading:has([aria-current="true"]:not(:disabled)) { background: color-mix(in srgb, var(--green) 9%, transparent); border-radius: 7px; }
+.project-tree-group:has(.project-tree-heading[draggable="true"]):hover { outline: 1px solid transparent; }
+.library-group:has(.project-tree-heading[draggable="true"]:active) { background: color-mix(in srgb, var(--green) 4%, transparent); }
+.library-hint { color: var(--muted); font-size: 11px; line-height: 1.7; padding: 0 6px; margin: 0 0 4px; }
+.library-batch-list { display: grid; gap: 3px; max-height: 280px; overflow-y: auto; padding: 8px 0; margin: 8px 0; }
+.library-batch-list label { display: flex; align-items: center; gap: 8px; padding: 9px; border-radius: 7px; font-size: 13px; }
+.library-batch-list label:hover { background: light-dark(#f0f4f7,var(--night-raised)); }
+.library-batch-list input { flex: none; width: 16px; height: 16px; margin: 0; }
+.library-batch-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.library-batch-list small { font-size: 10px; color: var(--muted); }
+.project-move-label { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+.project-move-label select { width: 100%; min-width: 0; padding: 6px; font-size: 12px; }
+.project-order-actions { display: flex; gap: 4px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+.project-order-actions button { flex: 1; padding: 7px; font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.project-info-modal.library-dialog { inset:0; margin:auto; width:min(580px,calc(100vw - 32px)); height:fit-content; max-height:calc(100dvh - 40px); border:1px solid var(--border); border-radius:18px; box-shadow:0 22px 70px #0005; overflow:hidden; }
+.project-info-modal.library-dialog > .project-drawer { padding:0; height:auto; max-height:calc(100dvh - 40px); display:flex; flex-direction:column; overflow:hidden; }
+.library-dialog-head { display:flex; gap:13px; align-items:flex-start; padding:24px 24px 18px; border-bottom:1px solid var(--border); }
+.library-dialog-head > div:nth-child(2) { flex:1; min-width:0; }
+.library-dialog h2 { font-size:21px; margin:0 0 7px; }
+.library-dialog-head p { margin:0; color:var(--muted); font-size:12px; line-height:1.7; }
+.library-dialog-icon { background:color-mix(in srgb,var(--green) 12%,transparent); color:var(--green); padding:10px; border-radius:12px; display:grid; place-items:center; }
+.library-dialog-body { padding:20px 24px; overflow:auto; min-height:0; display:grid; gap:18px; }
+.library-dialog-body > label { display:grid; gap:8px; font-size:13px; font-weight:600; }
+.library-dialog-body input, .library-dialog-body select, .library-dialog-body textarea { width:100%; min-width:0; border-radius:9px; }
+.library-dialog-body textarea { min-height:78px; resize:vertical; }
+.library-dialog-footer { display:flex; justify-content:flex-end; align-items:center; gap:10px; padding:16px 24px; border-top:1px solid var(--border); background:light-dark(#f7f9fb,var(--night-raised)); }
+.library-dialog-footer button { border:1px solid var(--border); padding:9px 16px; border-radius:9px; }
+.library-dialog-footer .primary { background:var(--green); color:white; border-color:var(--green); }
+.library-dialog-footer .danger { background:light-dark(#b03932,#a6453d); border-color:transparent; color:white; }
+.library-dialog button:disabled { opacity:.5; cursor:not-allowed; }
+.library-summary { padding:15px; border:1px solid var(--border); border-radius:11px; background:light-dark(#f5f8fa,var(--night-raised)); }
+.library-summary strong { display:block; overflow-wrap:anywhere; margin-bottom:6px; }
+.library-summary p, .library-summary ul { margin:8px 0 0; font-size:13px; line-height:1.8; }
+.library-dialog-danger .library-dialog-icon { color:light-dark(#ae3730,#ff9b90); background:light-dark(#fff0ed,#4b2926); }
+.library-warning { border-left:3px solid light-dark(#cf8c3b,#dbb576); padding:10px 14px; background:light-dark(#fff8ea,#362f22); border-radius:6px; font-size:12px; line-height:1.8; margin:0; }
+.picker-heading { display:flex; gap:10px; align-items:center; font-size:13px; margin-bottom:10px; }
+.picker-heading small { margin-left:auto; color:var(--green); }
+.picker-search { display:flex; align-items:center; gap:8px; color:var(--muted); }
+.picker-search input { margin:0; }
+.picker-tools { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; margin-top:10px; font-size:11px; color:var(--muted); }
+.picker-tools span { flex:1 0 100%; }
+.picker-tools button { border:0; background:transparent; padding:3px 0; color:var(--green); font-size:11px; }
+.project-picker .library-batch-list { max-height:270px; padding:5px; border:1px solid var(--border); border-radius:10px; }
+.library-batch-list label.picked { background:color-mix(in srgb,var(--green) 8%,transparent); }
+.library-batch-list span small { display:block; margin-top:4px; }
+.project-picker .library-batch-list input { width:16px; }
+.library-category-choices { display:grid; gap:5px; }
+.library-category-choices label { display:flex; align-items:center; gap:10px; border:1px solid var(--border); padding:12px; border-radius:9px; }
+.library-category-choices input { width:16px; }
+.library-dialog details > summary { cursor:pointer; font-size:13px; color:var(--green); }
+@media(max-width:600px) { .library-dialog-head {padding:18px 16px 14px;} .library-dialog-body {padding:16px;} .library-dialog-footer {padding:12px 16px;} .library-dialog-footer button {min-height:40px;} }
+@media (max-width: 720px) {
+  .library-toolbar > button, .category-menu, .project-tree-heading .tree-project-menu { min-width: 36px; min-height: 36px; opacity: 1; }
+  .library-group-toggle { min-height: 36px; }
+}
+.pending-remove { display:inline-flex; align-items:center; gap:5px; margin-left:auto; font-size:12px; }
+.pending-undo { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px; border-radius:9px; background:var(--soft); }
+.pending-removed { margin-top:15px; border-top:1px solid var(--border); padding-top:12px; }
+.pending-removed > div { display:flex; align-items:center; gap:10px; padding:8px 0; }
+.pending-removed > div > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.library-project-form { display:grid; gap:14px; }
+.library-project-form label { display:grid; gap:7px; }
+.library-project-form textarea { min-height:72px; max-height:140px; resize:vertical; }

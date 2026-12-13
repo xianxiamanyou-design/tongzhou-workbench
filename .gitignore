@@ -1,0 +1,39 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+.turbo/
+playwright-report/
+test-results/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+
+# Local runtime data, credentials, and temporary bundles
+.local/
+.local-pending-cleanup/
+交付文件/
+*.app/
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Secrets (examples must contain placeholders only)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

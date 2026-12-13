@@ -1,0 +1,97 @@
+name: Windows x64 validation (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact 40-character source commit to validate
+        required: true
+        type: string
+      package_install_only:
+        description: Validate the fixed preview.18 distribution package instead of rerunning source tests
+        required: false
+        default: false
+        type: boolean
+      test_scope:
+        description: Focused, onboarding, lifecycle or social with native guards, full regression, or native checks
+        required: true
+        default: focused
+        type: choice
+        options:
+          - focused
+          - auto
+          - lifecycle
+          - social
+          - full
+          - native
+
+permissions:
+  contents: read
+
+concurrency:
+  # Each fixed source and validation scope runs in its own isolated hosted VM.
+  # Preserve queued checks rather than replacing an earlier pending run.
+  group: windows-validation-${{ github.repository }}-${{ inputs.source_sha }}-${{ inputs.package_install_only && 'package' || 'source' }}
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  windows-native:
+    if: ${{ !inputs.package_install_only }}
+    runs-on: windows-2022
+    # Full regression also exercises real NTFS audits across every business
+    # fixture. This job budget does not change runtime or network deadlines.
+    timeout-minutes: ${{ inputs.test_scope == 'full' && 75 || 45 }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Validate exact source selection
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if ($env:SOURCE_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'source_sha must be an exact lowercase 40-character commit.'
+          }
+      - name: Check out fixed source (no persisted credentials)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5, Node 24 action runtime
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up fixed official Node runtime
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5, Node 24 action runtime
+        with:
+          node-version: '24.16.0'
+          check-latest: false
+      - name: Native Windows checks and independent build
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          VALIDATION_REPORTS: ${{ runner.temp }}/tongzhou-safe-reports
+          TEST_SCOPE: ${{ inputs.test_scope }}
+        run: |
+          if ((git rev-parse HEAD).Trim() -cne $env:SOURCE_SHA) {
+            throw 'Checked out commit does not match source_sha.'
+          }
+          & '.\scripts\validation\windows-validation.ps1' `
+            -SourceDirectory $env:GITHUB_WORKSPACE `
+            -ReportDirectory $env:VALIDATION_REPORTS `
+            -SourceCommit $env:SOURCE_SHA `
+            -TestScope $env:TEST_SCOPE
+      - name: Upload safe result metadata (no storage, tickets or credentials)
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24 action runtime
+        with:
+          name: windows-x64-validation-${{ inputs.source_sha }}
+          path: |
+            ${{ runner.temp }}/tongzhou-safe-reports/summary.json
+            ${{ runner.temp }}/tongzhou-safe-reports/tests.json
+            ${{ runner.temp }}/tongzhou-safe-reports/tests.xml
+          if-no-files-found: warn
+          retention-days: 7
+          include-hidden-files: false
+  fixed-package-install:
+    if: ${{ inputs.package_install_only }}
+    uses: ./.github/workflows/windows-package-install.yml
+    permissions:
+      contents: write # Required only to read this repository's private draft release.

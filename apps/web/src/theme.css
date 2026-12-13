@@ -1,0 +1,43 @@
+/* Shared dark palette. light-dark() preserves the original light design. */
+:root {
+  color-scheme: light;
+  --night-base: #11191e;
+  --night-surface: #19242b;
+  --night-raised: #223039;
+  --night-border: #3a4b55;
+  --night-text: #dfe8ed;
+  --night-muted: #a6b8c2;
+  --night-green: #91d6b7;
+  --night-green-bg: #233e36;
+  --night-red: #f1aaa4;
+  --night-red-bg: #422c30;
+  --night-amber: #e9c582;
+  --night-amber-bg: #3c3527;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+}
+.theme-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: inherit;
+}
+.theme-picker select {
+  width: auto;
+  min-width: 102px;
+  padding: 7px;
+  font-size: 12px;
+}
+.account-bar .theme-picker { margin-left: 0; }
+.account-bar .theme-picker select {
+  color: light-dark(#203229, var(--night-text));
+}
+.login-card > .theme-picker { justify-self: end; }
+.primary, .send-button { background: #24765e; border-color: #24765e; }
+@media (max-width: 600px) {
+  .account-bar { flex-wrap: nowrap; }
+  .theme-picker select { min-width: 90px; }
+}

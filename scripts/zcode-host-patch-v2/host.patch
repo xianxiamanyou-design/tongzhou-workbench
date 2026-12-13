@@ -1,0 +1,254 @@
+diff --git a/packages/server/src/entry-http.ts b/packages/server/src/entry-http.ts
+index fa44e29..e303b7a 100644
+--- a/packages/server/src/entry-http.ts
++++ b/packages/server/src/entry-http.ts
+@@ -1,4 +1,4 @@
+-import { createLocalServices, getAppConfigDir } from "@zcode/services/node";
++import { createLocalServices, ensureDeviceMid, getAppConfigDir } from "@zcode/services/node";
+ import {
+   materializeBundledZCodeBuiltinProviderConfig,
+   readBundledZCodeBuiltinProviderConfig,
+@@ -6,6 +6,9 @@ import {
+ import { createHttpServer } from "./http.js";
+ 
+ async function main(): Promise<void> {
++  // HTTP Host has no Desktop main to initialize this required billing identity.
++  // Reuse the official persistent identity owner; never copy desktop credentials.
++  await ensureDeviceMid();
+   const zcodeBuiltinProviderConfigFilePath = await materializeBundledZCodeBuiltinProviderConfig({
+     environmentConfigRoot: getAppConfigDir(),
+     content: readBundledZCodeBuiltinProviderConfig(),
+diff --git a/packages/services/src/node.ts b/packages/services/src/node.ts
+index a6b5f98..d3ecdb0 100644
+--- a/packages/services/src/node.ts
++++ b/packages/services/src/node.ts
+@@ -2251,6 +2251,12 @@ export function createLocalServices(options: {
+       : {
+           sessionRuntimePreferencesAuthority: "local" as const,
+           resolveSessionRuntimePreferences: async (scope) => {
++            if (process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1") return {
++              askUserQuestionAutoResolutionEnabled: false,
++              nativeSearchEnhancementsEnabled: false,
++              memoryEnabled: false,
++              modelContextBudgetStrategy: DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,
++            };
+             // 预算已统一，不能把可选远端配置作为本地/手机 shared-host 建会话的前置条件。
+             const settings = await settingService.get();
+             const modelContextBudgetStrategy = DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY;
+diff --git a/packages/services/src/zcode-agent/zcodeAgentProcessManager.ts b/packages/services/src/zcode-agent/zcodeAgentProcessManager.ts
+index 7a8837f..74eb258 100644
+--- a/packages/services/src/zcode-agent/zcodeAgentProcessManager.ts
++++ b/packages/services/src/zcode-agent/zcodeAgentProcessManager.ts
+@@ -2,6 +2,7 @@ import { resolveZCodeAgentSpawnCwd } from "#src/zcode-agent/zcodeAgentSpawnCwd.j
+ import type { ZCodeAgentStorageStartupSnapshot } from "#src/zcode-agent/zcodeAgent.js";
+ /* eslint-disable max-lines -- zcodeAgentProcessManager 集中维护 agent 子进程启动、复用、超时回收和 runtime identity，拆分会扩大进程生命周期状态同步面 */
+ import { spawn } from "node:child_process";
++import { prepareZCodeRuntimeHome } from "../../../../../../apps/worker/src/zcode-runtime-home.js";
+ import type { ChildProcessWithoutNullStreams } from "node:child_process";
+ import { randomUUID } from "node:crypto";
+ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+@@ -1016,12 +1017,32 @@ export class ZCodeAgentProcessManager {
+       spawnPreflight,
+     });
+     const spawnRequestedAt = Date.now();
++    // Local platform experiment only. Account service stays in Host; no Host env/credentials
++    // are inherited by the independently configured CLI process.
++    const privateRuntime = process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1"
++      ? await prepareZCodeRuntimeHome(spawnPreflight.cwd, true)
++      : undefined;
++    if (privateRuntime) {
++      // Only the official built-in model catalogue path, not Personal Provider Config.
++      // Account snapshots are revision-bound to this Host-managed public catalogue.
++      const cataloguePath = spawnEnv.ZCODE_BUILTIN_PROVIDER_CONFIG_FILE;
++      if (!cataloguePath) {
++        await privateRuntime.dispose();
++        throw new Error("Host built-in catalogue unavailable");
++      }
++      privateRuntime.env.ZCODE_BUILTIN_PROVIDER_CONFIG_FILE = cataloguePath;
++    }
++    if (admissionSignal.aborted || this.disposed ||
++      (this.restartGenerationByWorkspaceKey.get(workspaceKey) ?? 0) !== startGeneration) {
++      await privateRuntime?.dispose();
++      throw new Error("ZCode isolated spawn cancelled");
++    }
+     const child = spawn(effectiveCommand.command, spawnPreflight.args, {
+       cwd: spawnPreflight.cwd,
+       // agent 可能再派生实际 runtime/MCP 子进程。POSIX 下让 wrapper 进入独立进程组，
+       // 关闭时才能按进程树整体回收；Windows 保持非 detached，交给 taskkill /T 处理。
+       detached: shouldSpawnInDetachedProcessGroup(),
+-      env: {
++      env: privateRuntime ? privateRuntime.env : {
+         ...sanitizeZCodeRuntimeEnv(process.env),
+         [ZCODE_RUNTIME_ENV_KEY]: runtimeEnv,
+         ...spawnEnv,
+@@ -1032,6 +1053,7 @@ export class ZCodeAgentProcessManager {
+       },
+       stdio: ["pipe", "pipe", "pipe"],
+     });
++    if (privateRuntime) child.once("close", () => { void privateRuntime.dispose().catch(() => {}); });
+     const startedAt = Date.now();
+     const stderrTail = createAgentStderrTail();
+     const transport = new ZCodeStdioTransport(child, {
+diff --git a/packages/services/src/zcode-agent/zcodeAgentService.ts b/packages/services/src/zcode-agent/zcodeAgentService.ts
+index 9b33c71..4922cd4 100644
+--- a/packages/services/src/zcode-agent/zcodeAgentService.ts
++++ b/packages/services/src/zcode-agent/zcodeAgentService.ts
+@@ -8,6 +8,8 @@ import {
+ import { randomUUID } from "node:crypto";
+ import { ensureIndependentPlanSupport } from "./independentPlanSupport.js";
+ import { mkdirSync } from "node:fs";
++import { assertZCodeSessionRestrictions } from "../../../../../../apps/worker/src/zcode-tool-session.js";
++import { restrictZCodeHostService } from "../../../../../../apps/worker/src/zcode-host-guard.js";
+ import { join } from "node:path";
+ import { Emitter } from "@zcode/rpc";
+ import type { IDisposable } from "@zcode/rpc";
+@@ -370,26 +372,11 @@ type SessionSendCompatField =
+ 
+ const SESSION_CREATE_OPTIONAL_COMPAT_FIELDS = new Set<SessionCreateCompatField>([
+   "persistence",
+-  "thoughtLevel",
+-  "mcpServers",
+-  // CUA 工具隔离新增：buildSessionCreateParams 会带 toolAllowlist/toolDenylist。若旧 app-server
+-  // 的 .strict() schema 不认，需可降级重试而不是整个 createSession 硬失败。
+-  "toolAllowlist",
+-  "toolDenylist",
+-  // Off-Peak 工具面 flag 同为可降级字段；旧 app-server 不认时省略重试（工具随之不注册，fail-closed）。
+-  "offPeakToolEnabled",
+-  // 动态工作流灰度 flag 同理：旧 CLI 不认时
+-  // 省略重试，工作流工具簇随之不注册，绝不让整个 create 硬失败。
+-  "dynamicWorkflowEnabled",
++  // Platform experiment: explicit model/tool/MCP/workflow configuration is mandatory.
++  // An older CLI must fail preparation rather than retry with inherited defaults.
+ ]);
+ const SESSION_RESUME_OPTIONAL_COMPAT_FIELDS = new Set<SessionResumeCompatField>([
+-  "thoughtLevel",
+-  "mcpServers",
+-  // 冷恢复也带工具面约束；旧 app-server 不认时降级重试而不是硬失败（与 create 一致）。
+-  "toolAllowlist",
+-  "toolDenylist",
+-  "offPeakToolEnabled",
+-  "dynamicWorkflowEnabled",
++  // Platform experiment: cold resume must not drop explicit configuration either.
+ ]);
+ const SESSION_SEND_OPTIONAL_COMPAT_FIELDS = new Set<SessionSendCompatField>([
+   "browserAmbientContext",
+@@ -397,7 +384,7 @@ const SESSION_SEND_OPTIONAL_COMPAT_FIELDS = new Set<SessionSendCompatField>([
+   "offPeakTaskId",
+   "offPeakRunType",
+   "botDeliveryTarget",
+-  "toolDenylist",
++  // Platform experiment: a send-time denial cannot be dropped on retry.
+ ]);
+ // onDynamicSessionEvent 建立上游订阅时若 getClient / sessionSubscribe 瞬时失败
+ // （agent 进程刚启动、runtime 抛 "Session is not active" 竞态、transport 抖动），
+@@ -3247,6 +3234,7 @@ export function createZCodeAgentService(
+     workspaceIdentity?: string;
+     remoteSessionId?: string;
+   }): boolean {
++    if (process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1") return false;
+     if (!options?.resolveOffPeakClientConfig || !options.resolveOffPeakTaskService) return false;
+     if (params.remoteSessionId) return false;
+     return !params.workspaceIdentity || !isRemoteWorkspaceIdentity(params.workspaceIdentity);
+@@ -3263,6 +3251,7 @@ export function createZCodeAgentService(
+    * 与 Off-Peak 不同：远程 workspace 同样可用，所以这里不看 workspaceIdentity / remoteSessionId。
+    */
+   function resolveDynamicWorkflowGate(): Promise<boolean> {
++    if (process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1") return Promise.resolve(false);
+     const resolve = options?.resolveDynamicWorkflowClientConfig;
+     if (!resolve) return Promise.resolve(false);
+     dynamicWorkflowGate ??= (async () => {
+@@ -3330,7 +3319,7 @@ export function createZCodeAgentService(
+     return envelope;
+   }
+ 
+-  return {
++  const service: IZCodeAgentService & { disposeAllAndWait(): Promise<void> } = {
+     async prepareStorage(params) {
+       const client = await processManager.getClient(params);
+       wireClient(client, params, "chat");
+@@ -3421,6 +3410,12 @@ export function createZCodeAgentService(
+     },
+ 
+     async createSession(params: ZCodeAgentCreateSessionParams) {
++      if (process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1") {
++        const platformRoot = process.env.RELAY_ZCODE_PLATFORM_ROOT;
++        if (!platformRoot) throw new Error("Platform root not configured");
++        assertZCodeSessionRestrictions(params, ["--import", join(platformRoot, "node_modules/tsx/dist/loader.mjs"),
++          join(platformRoot, "apps/worker/src/mcp-stdio.ts")]);
++      }
+       const startedAt = Date.now();
+       const client = await getClient(params);
+       await ensureAccountProviderConfigSynced({
+@@ -3700,7 +3695,7 @@ export function createZCodeAgentService(
+     },
+ 
+     async readSessionMessages(params: ZCodeAgentReadSessionMessagesParams) {
+-      const client = await getReadOnlyClient(params);
++      const client = await getReadOnlyClient(params, process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1" ? "existing-only" : undefined);
+       const result = await client.request(
+         zcodeProtocolMethods.sessionMessages,
+         {
+@@ -3723,7 +3718,7 @@ export function createZCodeAgentService(
+     },
+ 
+     async readSessionEvents(params: ZCodeAgentReadSessionEventsParams) {
+-      const client = await getReadOnlyClient(params);
++      const client = await getReadOnlyClient(params, process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1" ? "existing-only" : undefined);
+       const result = await client.request(
+         zcodeProtocolMethods.sessionEvents,
+         {
+@@ -3818,6 +3813,12 @@ export function createZCodeAgentService(
+     },
+ 
+     async listMcpServerStatuses(params: ZCodeAgentListMcpServerStatusesParams) {
++      if (process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1") {
++        const client = await getReadOnlyClient(params, "existing-only");
++        return client.request(zcodeProtocolMethods.mcpList, {
++          workspace: buildWorkspaceRef(params), mcpServers: params.mcpServers, mode: params.mode,
++        }, zcodeMcpListResultSchema);
++      }
+       const requestMcpList = async (options?: { omitMcpServers?: boolean; omitMode?: boolean }) => {
+         const client = await getMcpStatusClient();
+         return client.request(
+@@ -4433,7 +4434,7 @@ export function createZCodeAgentService(
+       const sessionTraceId = params.sessionTraceId?.trim() || getSessionTraceId(params);
+       const logTraceId = sessionTraceId ?? params.inputId;
+       const browserAmbientContext =
+-        params.browserAmbientContext ??
++        process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1" ? undefined : params.browserAmbientContext ??
+         (await collectBrowserAmbientContext(options?.browserControlExecutor, {
+           sessionId: params.sessionId,
+           workspacePath: params.workspacePath,
+@@ -5661,4 +5662,5 @@ export function createZCodeAgentService(
+       disposeLocalState();
+     },
+   };
++  return process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1" ? restrictZCodeHostService(service) : service;
+ }
+diff --git a/packages/services/src/zcode-agent/zcodeTaskIndexSyncer.ts b/packages/services/src/zcode-agent/zcodeTaskIndexSyncer.ts
+index 29fdca8..75f147f 100644
+--- a/packages/services/src/zcode-agent/zcodeTaskIndexSyncer.ts
++++ b/packages/services/src/zcode-agent/zcodeTaskIndexSyncer.ts
+@@ -1604,6 +1604,9 @@ export function createZCodeTaskIndexSyncer(
+       );
+ 
+   function ensureWorkspaceSubscription(target: ZCodeAgentWorkspaceTarget): void {
++    // Platform sessions are tracked by the platform, not the desktop task index.
++    // Do not auto-subscribe or restart a runtime from background indexing.
++    if (process.env.RELAY_ZCODE_ISOLATED_RUNTIME === "1") return;
+     if (disposed) {
+       return;
+     }
+diff --git a/packages/shared/src/zcode-protocol/index.ts b/packages/shared/src/zcode-protocol/index.ts
+index 5b3de01..54a395f 100644
+--- a/packages/shared/src/zcode-protocol/index.ts
++++ b/packages/shared/src/zcode-protocol/index.ts
+@@ -1168,6 +1168,8 @@ export const zcodeSessionTitleUpdatedEventPayloadSchema = z
+   .strict();
+ export const zcodeTurnStartedEventPayloadSchema = z
+   .object({
++    // CLI 0.16.9 emits performance.timeOrigin + performance.now(), including fractions.
++    executionStartedAt: z.number().finite().nonnegative().optional(),
+     turnNumber: z.number().int().nonnegative(),
+     input: z.string(),
+     inputId: nonEmptyString.optional(),

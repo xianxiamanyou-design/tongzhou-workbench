@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="color-scheme" content="light">
+  <title>同舟 · 私人入口</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/portal.css">
+</head>
+<body class="gate-page">
+  <a class="skip-link" href="#access">跳到密码输入</a>
+  <header class="site-header gate-header">
+    <a class="brand" href="/" aria-label="同舟首页"><img src="/assets/logo.svg" width="38" height="38" alt=""><span>同舟<span class="brand-caption">TONGZHOU</span></span></a>
+    <a class="quiet-link" href="https://github.com/xianxiamanyou-design/tongzhou-workbench" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="gate-main">
+    <section class="gate-story" aria-labelledby="welcome-title">
+      <p class="eyebrow"><span class="eyebrow-line"></span>一个安静的入口</p>
+      <h1 id="welcome-title">很高兴，<br>与你<span class="serif-accent">同舟。</span></h1>
+      <p class="gate-intro">这里是一处私人空间。<br>带上你的访问密码，再往前一步。</p>
+      <div class="gate-art" aria-hidden="true">
+        <svg viewBox="0 0 660 260" fill="none"><path class="art-line faint" d="M0 210C110 165 161 238 280 199S478 162 660 203M0 235C130 192 176 260 302 224S511 187 660 230"/><path class="art-line" d="M160 153h300l-58 53H219z"/><path class="art-sail" d="M319 25v113H211z"/><path class="art-line" d="M335 48v90h90z"/><path class="art-line faint" d="M319 0v206M102 153h35M485 153h50"/><circle class="art-line faint" cx="518" cy="48" r="22"/></svg>
+        <span>为每一次出发，留一处停泊。</span>
+      </div>
+    </section>
+    <section class="access-card" id="access" aria-labelledby="access-title">
+      <div class="lock-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div>
+      <p class="eyebrow">私人访问</p>
+      <h2 id="access-title">请输入访问密码</h2>
+      <p class="form-intro" id="password-help">请使用网站所有者提供的密码。<br>密码验证后，才能查看页面内容。</p>
+      <form action="/session" method="post" class="access-form">
+        <input type="hidden" name="csrf" value="{{CSRF_TOKEN}}">
+        <label for="password">访问密码</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required aria-describedby="password-help access-error" placeholder="输入你的访问密码">
+        <p id="access-error" class="form-error" role="alert">{{ERROR}}</p>
+        <button class="button primary full-width" type="submit">进入同舟 <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="access-help">没有密码？请联系网站所有者获取。</p>
+    </section>
+  </main>
+  <footer class="site-footer gate-footer"><p>同舟 · 本地安装包下载门户</p></footer>
+</body>
+</html>

@@ -1,0 +1,14 @@
+import type {ReleaseManifest} from './manifest.mjs';
+export type WebArtifactFile = {path:string;size:number;sha256:string};
+export type WebArtifactDescriptor = {format:'tongzhou-prebuilt-web';schemaVersion:1;sourceHash:string;files:WebArtifactFile[]};
+export type WebArtifactInput = {sourceHash:string;files:{path:string;bytes:Buffer}[]};
+export type VerifiedWebArtifact = {sourceHash:string;artifactHash:string;files:WebArtifactFile[];descriptor:WebArtifactDescriptor};
+export const webArtifactContractPath:'source/scripts/distribution/web-artifact-contract.json';
+export function requiresWebArtifact(version:string,releaseId?:string):boolean;
+export function parseWebArtifactContract(raw:unknown):{format:'tongzhou-web-artifact-contract';schemaVersion:1;required:true};
+export function parseWebArtifact(raw:unknown):WebArtifactDescriptor;
+export function createWebArtifact(sourceHash:string,files:WebArtifactFile[]):WebArtifactDescriptor;
+export function webArtifactBytes(descriptor:WebArtifactDescriptor):Buffer;
+export function readWebArtifactInput(directory:string,sourceHash:string):Promise<WebArtifactInput>;
+export function verifyWebArtifact(directory:string,manifest:ReleaseManifest):Promise<VerifiedWebArtifact|null>;
+export function copyWebArtifact(directory:string,manifest:ReleaseManifest):Promise<WebArtifactFile[]|null>;

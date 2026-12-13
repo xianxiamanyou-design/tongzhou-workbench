@@ -1,0 +1,39 @@
+{
+  "revision": "29628c9acdb81b703bbd4080c207a0e7ce5e276e",
+  "patchHash": "340dbc19ba8015c9818037730510f1945e3ab1ce7344842a658f794ab8beb080",
+  "files": [
+    {
+      "path": "packages/server/src/entry-http.ts",
+      "before": "aa566874e5a4df2e9c636df1d2c87e916b583a749274bc74c31692c332f8404e",
+      "after": "35db0c11f4a62b068df0aa9a97e9a140a269c4131771c65bc53f2bb191723219"
+    },
+    {
+      "path": "packages/services/src/node.ts",
+      "before": "b2b17df3f5a0a89f9da73352352996d565961f4f855e2c4d48a5ce7fc2f30305",
+      "after": "159042a03c029f1c5af76f91a51bf60eea3ac79852454cea2b11d658e8e5a3b6"
+    },
+    {
+      "path": "packages/shared/src/zcode-protocol/index.ts",
+      "before": "40d455bd87ef9799f541ba4e17b7def5df9effea65291f006e2dae4789b14128",
+      "after": "ca5ba903bec4bca20377230f8fb4beb9883010dd3e7a2557e0b45882e5378c94"
+    },
+    {
+      "path": "packages/services/src/zcode-agent/zcodeAgentService.ts",
+      "before": "0de3bf15938048a03c99ae07de92a87f22792643bf2e4cea17b9454b013fc3db",
+      "after": "3a2a8e45994d9df8fb61e6800896a55a3f993509a4c0eade2cfc25933b42c9e0"
+    },
+    {
+      "path": "packages/services/src/zcode-agent/zcodeAgentProcessManager.ts",
+      "before": "993ed2c0132644771dd919bdda1626fa280d498ae513a1c10b3ad34cd21d314c",
+      "after": "92c31bf1ab0df22f3fd7bf94a7557f4af95adde6f08ea963f4c3da94abbb7808"
+    },
+    {
+      "path": "packages/services/src/zcode-agent/zcodeTaskIndexSyncer.ts",
+      "before": "28543a182e3198c6b4232ef1120d818cf833b3d474e4658c14c9b053e89b2824",
+      "after": "01522f77875655b691d44b2b24daefd203fe7a7697d7ffd0f61bdc9e82aa9611"
+    }
+  ],
+  "replayVerified": true,
+  "realTaskVerified": false,
+  "note": "v4 aligns the fixed MCP loader file URL with the platform producer; exact command, arguments and tool restrictions remain mandatory. Official six-file replay only; no current Host/model acceptance inherited."
+}

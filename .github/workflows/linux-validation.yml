@@ -1,0 +1,64 @@
+name: Linux x64 full validation (manual)
+
+"on":
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact 40-character source commit to validate
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-validation-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  linux-full:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Validate exact source selection
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'source_sha must be an exact lowercase 40-character commit.' >&2
+            exit 64
+          fi
+      - name: Check out fixed source (no persisted credentials)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up fixed official Node runtime
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.16.0'
+          check-latest: false
+      - name: Independent full Linux regression (no deployment or real Agent)
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          python3 -B 'scripts/validation/linux-validation.py' \
+            --source-directory "$GITHUB_WORKSPACE" \
+            --report-directory "$RUNNER_TEMP/tongzhou-linux-safe-reports" \
+            --source-commit "$SOURCE_SHA"
+      - name: Upload safe metadata (no fixture storage, inputs or raw logs)
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux-x64-full-validation-${{ inputs.source_sha }}
+          path: |
+            ${{ runner.temp }}/tongzhou-linux-safe-reports/summary.json
+            ${{ runner.temp }}/tongzhou-linux-safe-reports/tests.json
+            ${{ runner.temp }}/tongzhou-linux-safe-reports/tests.xml
+          if-no-files-found: warn
+          retention-days: 7
+          include-hidden-files: false

@@ -1,0 +1,2 @@
+# Preserve Windows launcher line endings on every checkout.
+"product creation/scripts/distribution/windows/*.cmd" text eol=crlf

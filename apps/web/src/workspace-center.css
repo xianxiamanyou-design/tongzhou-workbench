@@ -1,0 +1,59 @@
+/* Project tree → working conversation → artifact reader. No extra pane. */
+.collab-side .project-tree { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 80px; overflow-y: auto; padding: 2px 0 12px; }
+.project-tree-group { min-width: 0; }
+.project-tree-heading { display: flex; align-items: center; gap: 2px; }
+.project-tree-heading button { background: transparent; color: var(--muted); border: 0; padding: 5px; border-radius: 6px; }
+.project-tree-heading .tree-project { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; text-align: left; font-size: 13px; font-weight: 650; color: light-dark(#202b3a, var(--night-text)); }
+.tree-project span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree-project small { font-size: 9px; font-weight: 400; color: var(--muted); }
+.tree-project svg, .tree-toggle, .tree-new { flex-shrink: 0; }
+.project-tree-heading .tree-new { opacity: .55; }
+.project-tree-heading:hover .tree-new, .tree-new:focus-visible { opacity: 1; }
+.project-tree .project-tree-children { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0 16px; padding-left: 10px; border-left: 1px solid var(--border); }
+.project-tree .tree-child { display: flex; align-items: center; gap: 6px; min-height: 32px; width: 100%; padding: 6px 9px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; color: var(--muted); text-align: left; }
+.project-tree .tree-child span:not(.tree-pending) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-tree .tree-child.selected { background: light-dark(#e9eeeb, var(--night-raised)); color: light-dark(#202b3a, var(--night-text)); font-weight: 600; }
+.project-tree button:hover { background: light-dark(#eef2ef, var(--night-raised)); color: var(--green); }
+.tree-empty { padding: 6px 10px; font-size: 11px; color: var(--muted); }
+.tree-pending { display: inline-flex; justify-content: center; align-items: center; min-width: 16px; height: 16px; border-radius: 8px; background: #b87718; color: white; font-size: 10px; }
+.collab-side .privacy-note { font-size: 10px; margin-top: 0; }
+.collab-side .side-ai-manage { margin-top: 0; padding: 9px 6px; font-size: 12px; }
+.collab-side .conversation-list-head h2 { font-size: 17px; }
+.collab-side > input { min-height: 32px; font-size: 12px; padding: 6px 9px; }
+.center-tools-menu { position: relative; }
+.center-tools-menu > summary { cursor: pointer; list-style: none; padding: 6px 9px; color: var(--muted); font-size: 12px; border-radius: 6px; }
+.center-tools-menu > summary::after { content: '⌄'; margin-left: 6px; }
+.center-tools-menu > div { position: absolute; right: 0; top: 100%; min-width: 160px; padding: 5px; display: grid; gap: 3px; border: 1px solid var(--border); border-radius: 9px; background: light-dark(#fff, var(--night-surface)); box-shadow: 0 6px 22px #0002; z-index: 15; }
+.center-tools-menu button { text-align: left; }
+.center-tools-view { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.center-tools-view[hidden] { display: none; }
+.center-tools-heading { display: flex; align-items: center; gap: 10px; flex: none; padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.center-tools-heading strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.center-tools-heading button { padding: 4px; color: var(--green); white-space: nowrap; font-size: 11px; }
+.center-tools-view > .workspace-work-section { flex: 1; padding: 18px clamp(16px, 3vw, 36px); }
+.center-tools-view .collab-grid, .center-tools-view .engineering-grid { grid-template-columns: minmax(0, 1fr); }
+.center-tools-view .collab-card, .center-tools-view .workspace-fold { box-shadow: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 12px 0; background: transparent; }
+.center-tools-view .workspace-work-section[hidden] { display: none; }
+.center-tools-view .workspace-fold > summary { padding: 8px 0; }
+.plan-reader pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.8; padding: 12px 0; }
+.plan-reader { border-bottom: 1px solid var(--border); padding: 10px 0; }
+.workspace-work-lane .workspace-section-title button { font-size: 11px; color: var(--green); }
+.unified-main .collab-header h1 { font-size: clamp(16px, 1.8vw, 22px); }
+.unified-main .collab-header .eyebrow { font-size: 9px; }
+.unified-main .collab-header p:not(.eyebrow) { display: none; }
+.unified-main .collab-header { padding-bottom: 7px; }
+@media (max-width: 720px) {
+  .center-tools-heading { padding: 8px; gap: 6px; }
+  .center-tools-view > .workspace-work-section { padding: 12px; }
+}
+.tree-task-row { display: flex; align-items: center; min-width: 0; gap: 2px; }
+.tree-task-row > .tree-child { flex: 1; min-width: 0; }
+.tree-task-menu { flex: 0 0 25px; padding: 4px; opacity: .55; background: transparent; }
+.tree-task-row:hover .tree-task-menu, .tree-task-menu:focus-visible { opacity: 1; }
+.tree-filter { display:flex; gap:8px; align-items:center; padding:8px; font-size:12px; }
+.tree-filter select { min-width:0; flex:1; padding:5px 8px; font-size:12px; }
+.task-action-menu { display:grid; gap:4px; min-width:170px; }
+.top-layer-popover.task-menu-popover { width:min(250px,calc(100vw - 24px)); }
+.task-action-menu > strong { font-size:13px; max-width:250px; overflow-wrap:anywhere; margin-bottom:8px; }
+.task-action-menu > button { text-align:left; padding:8px 12px; font-size:13px; }
+.task-action-menu .danger { color:light-dark(#a63333,#ffb0a9); }

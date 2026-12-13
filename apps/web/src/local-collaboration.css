@@ -1,0 +1,12 @@
+.ai-work-heading > .button-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.work-collaboration-panel{position:relative;flex:0 1 auto;min-width:0;max-height:65vh;overflow:auto;padding:20px;border-bottom:1px solid var(--border,#bec9c7);background:var(--panel-bg,transparent)}
+.work-collaboration-panel>.close-collaboration{display:block;margin:0 0 8px auto}
+.work-collaboration-panel .shared-draft-editor{width:100%;min-width:0}
+.execution-control-panel,.local-workspace-panel{display:grid;gap:12px;max-width:850px;width:100%;margin:0 auto}
+.execution-control-panel p,.local-workspace-panel p{margin:0;line-height:1.6}
+.execution-control-panel fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border:1px solid var(--border,#bec9c7);border-radius:12px}
+.execution-control-panel label,.local-workspace-panel label{display:grid;gap:6px;min-width:0}
+.execution-control-panel select,.execution-control-panel input,.local-workspace-panel select{width:100%;min-width:0;padding:8px;border-radius:8px}
+.execution-control-panel fieldset>p,.execution-control-panel fieldset>button{grid-column:1/-1}
+.execution-control-panel article{padding:12px;border:1px solid var(--border,#bec9c7);border-radius:10px}
+@media(max-width:700px){.work-collaboration-panel{padding:12px;max-height:60vh}.execution-control-panel fieldset{grid-template-columns:1fr}.ai-work-heading>.button-row{justify-content:flex-start}}

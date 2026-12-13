@@ -1,0 +1,430 @@
+name: Windows preview.18 package installation (manual)
+
+"on":
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-package-install-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  actual-package:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'xianxiamanyou-design/tongzhou-workbench' }}
+    runs-on: windows-2022
+    # Draft releases require push access. The token is used only for fixed GET
+    # requests in the download step and is excluded from every product process.
+    permissions:
+      contents: write
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Require the exact caller source before checkout
+        env:
+          WPI_CALLER_SOURCE_SHA: ${{ github.event.inputs.source_sha || '573decee95f2579a63b44aea1d19346b73e50d93' }}
+        run: |
+          if ($env:WPI_CALLER_SOURCE_SHA -cne '573decee95f2579a63b44aea1d19346b73e50d93') {
+            throw 'Package installation acceptance requires the exact preview.18 source commit.'
+          }
+      - name: Check out exact package source without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 573decee95f2579a63b44aea1d19346b73e50d93
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up fixed interpreter for the CI helper
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.16.0'
+          check-latest: false
+      - name: Download exact draft assets and preserve the official runtime ZIP
+        env:
+          WPI_DOWNLOAD_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+          Add-Type -AssemblyName System.Net.Http
+          Add-Type -AssemblyName System.IO.Compression.ZipFile
+          $repo = 'xianxiamanyou-design/tongzhou-workbench'
+          $report = Join-Path $env:RUNNER_TEMP 'tongzhou-windows-package-safe'
+          $base = Join-Path $env:RUNNER_TEMP ('TZ18 中文 空格-' + $env:GITHUB_RUN_ID + '-' + $env:GITHUB_RUN_ATTEMPT)
+          $summary = [ordered]@{
+            schemaVersion = 1; status = 'running'; phase = 'download'; failureKind = $null
+            downloadStep = 'fresh_base'; diagnosticCode = $null; exceptionType = $null
+            lastHttpStatus = $null; lastOriginKind = $null; httpRequests = @()
+            version = '0.3.0-preview.18'; target = 'win32-x64'; releaseId = 404246974
+            sourceCommit = '573decee95f2579a63b44aea1d19346b73e50d93'
+            sourceHash = '8a76f371050749e26ea609e297b1eaf16c3e3e31b9eb0e7f327497341d0554b1'
+            packageSha256 = 'a4649a45d7a859fcbac6812aae6e204c7062c02ed09a1aeedbdffd6d6ba3d9fb'
+            platform = 'GitHub-hosted Windows Server 2022 x64'
+            evidenceScope = 'Actual fixed package control preparation and loopback HTTP, without desktop or Agent acceptance'
+            automaticRetry = $false; incompleteMeansUnknown = $true; personalAccountUsed = $false; guiAcceptance = $false
+            nativeAgentAcceptance = $false; crossDeviceAcceptance = $false
+            stages = @(); counts = [ordered]@{downloads=0;prepare=0;start=0;stop=0;http=0}
+            limitations = @('Hosted runner privileges differ from an ordinary Windows 10/11 user.', 'CMD and C# desktop UI are not executed.', 'Runner disposal after cancellation is not a proven normal product stop.')
+          }
+          $diagnosticCodes = @('fresh_directory','directory_scope','linked_parent','filesystem','private_acl','download_origin','credential_origin','download_status','download_timeout','download_bound','release_identity','asset_identity','existing_download','redirect_origin','archive_digest','archive_entries','archive_path','archive_type','archive_bound','archive_scope','archive_directory','archive_file','archive_length','repository_identity','checkout_scope','checksum_table','official_empty_directory','runtime_executable')
+          $exceptionTypes = @('System.IO.InvalidDataException','System.IO.IOException','System.UnauthorizedAccessException','System.InvalidOperationException','System.ArgumentException','System.NotSupportedException','System.PlatformNotSupportedException','System.TimeoutException','System.Net.Http.HttpRequestException','System.Threading.Tasks.TaskCanceledException','System.OperationCanceledException','System.Security.SecurityException','System.TypeLoadException','System.Management.Automation.RuntimeException','System.Management.Automation.PropertyNotFoundException','System.Management.Automation.MethodException','System.Management.Automation.ParameterBindingException')
+          function Reject([string]$code) {
+            if ($diagnosticCodes -cnotcontains $code) { throw [InvalidOperationException]::new('Fixed diagnostic enum rejected.') }
+            $failure = [IO.InvalidDataException]::new('Fixed download check rejected.')
+            $failure.Data['WPI_DIAGNOSTIC_CODE'] = $code
+            throw $failure
+          }
+          function PrivateNew([string]$path) {
+            if (Test-Path -LiteralPath $path) { Reject 'fresh_directory' }
+            $full = [IO.Path]::GetFullPath($path)
+            if ($full.Length -gt 180 -or $full -notmatch '^[A-Za-z]:\\' -or $full.IndexOf(':',2) -ge 0) { Reject 'directory_scope' }
+            $cursor = [IO.Path]::GetDirectoryName($full)
+            while ($cursor) {
+              if ((Test-Path -LiteralPath $cursor) -and ((Get-Item -LiteralPath $cursor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Reject 'linked_parent' }
+              $parent = [IO.Directory]::GetParent($cursor)
+              if ($null -eq $parent) { break }; $cursor = $parent.FullName
+            }
+            if ((New-Object IO.DriveInfo([IO.Path]::GetPathRoot($full))).DriveFormat -ne 'NTFS') { Reject 'filesystem' }
+            $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+            $acl = New-Object Security.AccessControl.DirectorySecurity
+            $acl.SetOwner($sid); $acl.SetAccessRuleProtection($true,$false)
+            foreach ($value in @($sid.Value,'S-1-5-18','S-1-5-32-544')) {
+              $identity = New-Object Security.Principal.SecurityIdentifier($value)
+              $rule = New-Object Security.AccessControl.FileSystemAccessRule($identity,[Security.AccessControl.FileSystemRights]::FullControl,([Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit),[Security.AccessControl.PropagationFlags]::None,[Security.AccessControl.AccessControlType]::Allow)
+              $acl.AddAccessRule($rule)
+            }
+            New-Item -ItemType Directory -Path $full | Out-Null
+            Set-Acl -LiteralPath $full -AclObject $acl
+            $actual = Get-Acl -LiteralPath $full
+            if (-not $actual.AreAccessRulesProtected -or $actual.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value) { Reject 'private_acl' }
+            $own = $false
+            foreach ($rule in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
+              if ($rule.AccessControlType -ne 'Allow' -or @($sid.Value,'S-1-5-18','S-1-5-32-544') -notcontains $rule.IdentityReference.Value) { Reject 'private_acl' }
+              if ($rule.IdentityReference.Value -eq $sid.Value -and ($rule.FileSystemRights -band [Security.AccessControl.FileSystemRights]::FullControl) -eq [Security.AccessControl.FileSystemRights]::FullControl) { $own = $true }
+            }
+            if (-not $own) { Reject 'private_acl' }
+          }
+          PrivateNew $report
+          function Save { $summary | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $report 'summary.json') -Encoding utf8 }
+          function DownloadStep([ValidateSet('fresh_base','release_metadata','catalog_check','checksum_download','package_download','node_download','recheck_metadata','package_extract','runtime_extract','input_write')][string]$name) { $summary.downloadStep = $name; Save }
+          Save
+          $handler = New-Object Net.Http.HttpClientHandler
+          $handler.AllowAutoRedirect = $false; $handler.UseProxy = $false
+          $client = New-Object Net.Http.HttpClient($handler)
+          $client.Timeout = [TimeSpan]::FromMinutes(10)
+          function Request([Uri]$uri,[bool]$authenticated,[string]$accept) {
+            if ($uri.Scheme -ne 'https' -or $uri.Port -ne 443 -or $uri.UserInfo) { Reject 'download_origin' }
+            $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get,$uri)
+            $req.Headers.Add('User-Agent','tongzhou-fixed-package-ci')
+            $req.Headers.Add('Accept',$accept)
+            if ($authenticated) {
+              if ($uri.Host -ne 'api.github.com') { Reject 'credential_origin' }
+              $req.Headers.Add('Authorization','Bearer '+$env:WPI_DOWNLOAD_TOKEN)
+              $req.Headers.Add('X-GitHub-Api-Version','2022-11-28')
+            }
+            $originKind = switch ($uri.Host) {
+              'api.github.com' { 'github_api' }
+              'release-assets.githubusercontent.com' { 'github_asset_redirect' }
+              'nodejs.org' { 'official_node' }
+              default { Reject 'download_origin' }
+            }
+            $summary.lastHttpStatus = $null; $summary.lastOriginKind = $originKind
+            $summary.httpRequests += @{downloadStep=$summary.downloadStep;originKind=$originKind;status=$null}; Save
+            try {
+              $response = $client.SendAsync($req,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+              $summary.lastHttpStatus = [int]$response.StatusCode
+              $summary.httpRequests[-1].status = [int]$response.StatusCode; Save
+              return $response
+            }
+            finally { $req.Dispose() }
+          }
+          function Receive([object]$response,[IO.Stream]$output,[long]$limit) {
+            if ([int]$response.StatusCode -ne 200 -or ($null -ne $response.Content.Headers.ContentLength -and $response.Content.Headers.ContentLength -gt $limit)) { Reject 'download_status' }
+            $input = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+            $buffer = New-Object byte[] 65536; $total = 0; $watch = [Diagnostics.Stopwatch]::StartNew()
+            try {
+              while ($true) {
+                $read = $input.ReadAsync($buffer,0,$buffer.Length)
+                if (-not $read.Wait(60000) -or $watch.Elapsed.TotalSeconds -gt 600) { Reject 'download_timeout' }
+                $count = $read.Result; if ($count -eq 0) { break }
+                $total += $count; if ($total -gt $limit) { Reject 'download_bound' }
+                $output.Write($buffer,0,$count)
+              }
+              return $total
+            } finally { $input.Dispose() }
+          }
+          function Metadata {
+            $response = Request ([Uri]('https://api.github.com/repos/'+$repo+'/releases/404246974')) $true 'application/vnd.github+json'
+            $memory = New-Object IO.MemoryStream
+            try { Receive $response $memory 131072 | Out-Null; return ([Text.Encoding]::UTF8.GetString($memory.ToArray()) | ConvertFrom-Json) }
+            finally { $memory.Dispose(); $response.Dispose() }
+          }
+          $catalog = @(
+            @{id=614222576;name='SHA256SUMS.txt';size=361;sha='3d781ae81d6436458cc262384582d566fff09c54ad5c4ab52093fd7bd6478942'},
+            @{id=614222575;name='START-HERE.md';size=4920;sha='9c93febbff6e8b82b6268650fa465c067f21d6e50cb05dec34ad2bfb6f7fff6b'},
+            @{id=614222524;name='Tongzhou-0.3.0-preview.18-darwin-arm64-8a76f3710507.zip';size=1051892;sha='3e1525baef58d44d115e0184f81d32033cc659235c7c385e2ff2542697c1ee93'},
+            @{id=614222579;name='Tongzhou-0.3.0-preview.18-darwin-x64-8a76f3710507.zip';size=1058348;sha='d20b0e53d669d2d16fa9b9a417a32c7305e6dc566bc96b259158ba0aadaaa8a1'},
+            @{id=614222569;name='Tongzhou-0.3.0-preview.18-win32-x64-8a76f3710507.zip';size=955181;sha='a4649a45d7a859fcbac6812aae6e204c7062c02ed09a1aeedbdffd6d6ba3d9fb'}
+          )
+          function CheckMetadata($value) {
+            if ($value.id -ne 404246974 -or $value.tag_name -cne 'v0.3.0-preview.18' -or $value.target_commitish -cne $summary.sourceCommit -or -not $value.draft -or -not $value.prerelease -or @($value.assets).Count -ne 5) { Reject 'release_identity' }
+            foreach ($expected in $catalog) {
+              $found = @($value.assets | Where-Object { $_.id -eq $expected.id })
+              if ($found.Count -ne 1 -or $found[0].name -cne $expected.name -or $found[0].size -ne $expected.size -or $found[0].digest -cne ('sha256:'+$expected.sha) -or $found[0].state -ne 'uploaded') { Reject 'asset_identity' }
+            }
+          }
+          function Download([Uri]$uri,[bool]$authenticated,[string]$destination,[long]$size,[string]$sha) {
+            if (Test-Path -LiteralPath $destination) { Reject 'existing_download' }
+            $response = Request $uri $authenticated 'application/octet-stream'
+            try {
+              if ([int]$response.StatusCode -eq 302) {
+                $redirect = $response.Headers.Location
+                if (-not $authenticated -or -not $redirect.IsAbsoluteUri -or $redirect.Scheme -ne 'https' -or $redirect.Port -ne 443 -or $redirect.UserInfo -or $redirect.Host -ne 'release-assets.githubusercontent.com') { Reject 'redirect_origin' }
+                $response.Dispose()
+                # Signed redirect is private, never printed or saved; no token is forwarded.
+                $response = Request $redirect $false 'application/octet-stream'
+              }
+              $output = [IO.File]::Open($destination,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+              try { $count = Receive $response $output $size } finally { $output.Dispose() }
+              if ($count -ne $size -or (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant() -cne $sha) { Reject 'archive_digest' }
+              $summary.counts.downloads++; Save
+            } finally { $response.Dispose() }
+          }
+          function ExtractNew([string]$archive,[string]$destination,[string]$prefix,[int]$expectedEntries) {
+            PrivateNew $destination
+            $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+            $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+            $total = 0L; $files = 0; $directories = 0
+            try {
+              if ($zip.Entries.Count -gt 18000 -or ($expectedEntries -gt 0 -and $zip.Entries.Count -ne $expectedEntries)) { Reject 'archive_entries' }
+              foreach ($entry in $zip.Entries) {
+                $name = $entry.FullName
+                if (-not $name.StartsWith($prefix+'/',[StringComparison]::Ordinal) -or $name -ne $name.Normalize([Text.NormalizationForm]::FormC) -or $name.Length -gt 500 -or $name -match '[\\\x00-\x1f\x7f:<>"|?*]') { Reject 'archive_path' }
+                $relative = $name.Substring($prefix.Length+1)
+                if (-not $relative) { continue }
+                $directory = $relative.EndsWith('/'); $clean = $relative.TrimEnd('/')
+                foreach ($part in $clean.Split('/')) { if (-not $part -or $part -eq '.' -or $part -eq '..' -or $part -match '[. ]$|^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)') { Reject 'archive_path' } }
+                $type = (($entry.ExternalAttributes -shr 16) -band 61440)
+                if ($type -notin @(0,16384,32768) -or -not $seen.Add($clean) -or $entry.Length -gt 268435456) { Reject 'archive_type' }
+                $total += $entry.Length; if ($total -gt 536870912) { Reject 'archive_bound' }
+                $target = [IO.Path]::GetFullPath((Join-Path $destination $clean.Replace('/','\')))
+                if (-not $target.StartsWith($destination+'\',[StringComparison]::OrdinalIgnoreCase)) { Reject 'archive_scope' }
+                if ($directory) {
+                  if ($entry.Length -ne 0 -or $type -eq 32768) { Reject 'archive_directory' }
+                  [IO.Directory]::CreateDirectory($target) | Out-Null; $directories++; continue
+                }
+                if ($type -eq 16384) { Reject 'archive_file' }
+                [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
+                $input = $entry.Open(); $output = [IO.File]::Open($target,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+                try { $input.CopyTo($output); if ($output.Length -ne $entry.Length) { Reject 'archive_length' } }
+                finally { $output.Dispose(); $input.Dispose() }; $files++
+              }
+              return @{files=$files;directories=$directories;entries=$zip.Entries.Count}
+            } finally { $zip.Dispose() }
+          }
+          try {
+            DownloadStep 'fresh_base'
+            if ($env:GITHUB_REPOSITORY -cne $repo -or (git rev-parse HEAD).Trim() -cne $summary.sourceCommit) { Reject 'repository_identity' }
+            PrivateNew $base
+            if ([IO.Path]::GetFullPath($base).StartsWith([IO.Path]::GetFullPath($env:GITHUB_WORKSPACE)+'\',[StringComparison]::OrdinalIgnoreCase)) { Reject 'checkout_scope' }
+            $downloads = Join-Path $base 'downloads'; PrivateNew $downloads
+            DownloadStep 'release_metadata'
+            $initialMetadata = Metadata
+            DownloadStep 'catalog_check'
+            CheckMetadata $initialMetadata
+            DownloadStep 'checksum_download'
+            $spec = $catalog[0]
+            Download ([Uri]('https://api.github.com/repos/'+$repo+'/releases/assets/'+$spec.id)) $true (Join-Path $downloads $spec.name) $spec.size $spec.sha
+            DownloadStep 'package_download'
+            $spec = $catalog[4]
+            Download ([Uri]('https://api.github.com/repos/'+$repo+'/releases/assets/'+$spec.id)) $true (Join-Path $downloads $spec.name) $spec.size $spec.sha
+            $lines = @((Get-Content -LiteralPath (Join-Path $downloads 'SHA256SUMS.txt') -Encoding utf8) | Where-Object { $_ })
+            if ($lines.Count -ne 3) { Reject 'checksum_table' }
+            foreach ($spec in @($catalog[2],$catalog[3],$catalog[4])) { if (@($lines | Where-Object { $_ -ceq ($spec.sha+'  '+$spec.name) }).Count -ne 1) { Reject 'checksum_table' } }
+            DownloadStep 'node_download'
+            Download ([Uri]'https://nodejs.org/dist/v24.16.0/node-v24.16.0-win-x64.zip') $false (Join-Path $downloads 'node.zip') 36946639 'edaca9bd58ec8e92037dac4e877d52f6b8f430b81c18b57e264b4e2fb111cd56'
+            DownloadStep 'recheck_metadata'
+            CheckMetadata (Metadata)
+            DownloadStep 'package_extract'
+            $package = Join-Path $base 'Tongzhou-0.3.0-preview.18-win32-x64-8a76f3710507'
+            $packageTree = ExtractNew (Join-Path $downloads $catalog[4].name) $package 'Tongzhou-0.3.0-preview.18-win32-x64-8a76f3710507' 272
+            DownloadStep 'runtime_extract'
+            $runtime = Join-Path $base 'runtime'
+            $runtimeTree = ExtractNew (Join-Path $downloads 'node.zip') $runtime 'node-v24.16.0-win-x64' 0
+            foreach ($relative in @('node_modules/npm/tap-snapshots','node_modules/npm/tap-snapshots/workspaces','node_modules/npm/tap-snapshots/workspaces/arborist')) { if (-not [IO.Directory]::Exists((Join-Path $runtime $relative))) { Reject 'official_empty_directory' } }
+            if ((Get-FileHash -LiteralPath (Join-Path $runtime 'node.exe') -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b3094d0b49f9ad602262a9921551737bb97637c05dd357a06ae98188d7290aa3') { Reject 'runtime_executable' }
+            DownloadStep 'input_write'
+            $install = Join-Path $base 'installed'; PrivateNew $install
+            $inputs = @{base=$base;package=$package;runtime=(Join-Path $runtime 'node.exe');install=$install;report=$report;packageEntries=$packageTree.entries;runtimeDirectories=$runtimeTree.directories}
+            $inputs | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $base 'inputs.json') -Encoding utf8
+            $summary.stages += @{name='download_and_extract';status='passed';exitCode=0;attempts=1}
+            $summary.privateAclVerified = $true; $summary.catalogAssets = 5; $summary.phase = 'package_preflight'; Save
+            "WPI_BASE=$base" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "WPI_REPORT=$report" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } catch {
+            $baseFailure = $_.Exception.GetBaseException()
+            $code = $baseFailure.Data['WPI_DIAGNOSTIC_CODE']
+            $summary.diagnosticCode = $(if ($code -is [string] -and $diagnosticCodes -ccontains $code) { $code } else { 'unknown_internal_error' })
+            $type = $baseFailure.GetType().FullName
+            $summary.exceptionType = $(if ($exceptionTypes -ccontains $type) { $type } else { 'unknown_exception_type' })
+            $unknown = ($summary.diagnosticCode -ceq 'download_timeout' -or $baseFailure -is [OperationCanceledException])
+            $summary.status = $(if ($unknown) { 'unknown' } else { 'failed' }); $summary.failureKind = $(if ($unknown) { 'download_deadline_unknown' } else { 'fixed_download_or_extraction' })
+            $summary.stages += @{name='download_and_extract';status=$summary.status;exitCode=1;attempts=1}; Save
+            Write-Host 'Fixed package download or extraction failed once. No retry; no product process started.'
+            exit 1
+          } finally { $client.Dispose(); $handler.Dispose() }
+      - name: Normal preparation and two product start-stop cycles
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The previous step's download credential is not present in this step.
+          $helper = @'
+          import assert from 'node:assert/strict';
+          import {readFile,writeFile,lstat} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {spawn,spawnSync} from 'node:child_process';
+          import {join,dirname,resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {createServer} from 'node:net';
+          import {DatabaseSync} from 'node:sqlite';
+
+          const inputs=JSON.parse(await readFile(join(process.env.WPI_BASE,'inputs.json'),'utf8'));
+          const report=join(inputs.report,'summary.json');
+          const summary=JSON.parse(await readFile(report,'utf8'));
+          const expected={version:'0.3.0-preview.18',release:'0.3.0-preview.18-win32-x64-8a76f3710507',commit:'573decee95f2579a63b44aea1d19346b73e50d93',source:'8a76f371050749e26ea609e297b1eaf16c3e3e31b9eb0e7f327497341d0554b1',lock:'1fb3d8b6aea3624900989365e633ee8ff067de50acc730cec1faa5b159a52ee9'};
+          const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+          const save=async()=>writeFile(report,JSON.stringify(summary,null,2)+'\n');
+          const owned=[]; let currentPhase='package_preflight';
+          const productEnv={PATH:dirname(inputs.runtime)+';'+join(process.env.SystemRoot,'System32'),NODE_NO_WARNINGS:'1'};
+          for(const key of ['SystemRoot','WINDIR','USERPROFILE','HOME','APPDATA','LOCALAPPDATA','TEMP','TMP'])if(process.env[key])productEnv[key]=process.env[key];
+          // No GitHub credential, inherited npm/proxy settings, Agent PATH or test mode enters the product.
+          class Unknown extends Error {}
+          const isUnknown=error=>error instanceof Unknown||['TimeoutError','AbortError'].includes(error?.name);
+          function wait(promise,milliseconds){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Unknown()),milliseconds);})]).finally(()=>clearTimeout(timer));}
+          function child(args,deadline){
+            const proc=spawn(inputs.runtime,args,{cwd:inputs.base,env:productEnv,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
+            const record={proc,phase:currentPhase,stderrBytes:0,frames:[],waiters:[],exitCode:null,closed:false,error:false};owned.push(record);
+            record.done=new Promise(accept=>{proc.once('error',()=>{record.error=true;accept(null);});proc.once('close',code=>{record.closed=true;record.exitCode=code;accept(code);});});
+            for(const stream of [proc.stdin,proc.stdout,proc.stderr])stream.on('error',()=>{record.error=true;});
+            proc.stderr.on('data',chunk=>{record.stderrBytes+=chunk.length;});
+            proc.stdout.setEncoding('utf8');let line='';let total=0;
+            proc.stdout.on('data',chunk=>{
+              total+=Buffer.byteLength(chunk);line+=chunk;
+              if(total>1048576||line.length>65536){record.error=true;line='';return;}
+              while(line.includes('\n')){
+                const at=line.indexOf('\n');const text=line.slice(0,at);line=line.slice(at+1);
+                try{
+                  const raw=JSON.parse(text);if(!['progress','finished','ready','stopping','stopped','error'].includes(raw.state)||record.frames.length>=32)throw Error();
+                  // Never retain a raw frame, current-data tuple, bootstrap token or message text.
+                  const frame={state:raw.state,...(raw.state==='ready'?{url:raw.url}:{})};record.frames.push(frame);
+                  for(const notify of record.waiters.splice(0))notify();
+                }catch{record.error=true;}
+              }
+            });
+            record.deadline=deadline;return record;
+          }
+          async function finish(record){const code=await wait(record.done,record.deadline);assert(!record.error&&record.closed&&!record.frames.some(frame=>frame.state==='error'));assert.equal(code,0);return code;}
+          async function ready(record){
+            const loop=(async()=>{while(true){if(record.error||record.closed)throw Error();const frame=record.frames.find(x=>x.state==='ready');if(frame){assert.equal(frame.url,'http://127.0.0.1:4317');return;}if(record.frames.some(x=>x.state==='error'))throw Error();await Promise.race([record.done,new Promise(accept=>record.waiters.push(accept))]);}})();
+            await wait(loop,120000);
+          }
+          async function portClosed(){await new Promise((accept,reject)=>{const server=createServer();server.once('error',reject);server.listen(4317,'127.0.0.1',()=>server.close(error=>error?reject(error):accept()));});}
+          async function absent(path){try{await lstat(path);}catch(error){assert.equal(error.code,'ENOENT');return;}throw Error();}
+          async function stage(name,run){currentPhase=name;summary.phase=name;await save();try{const result=await run();summary.stages.push({name,status:'passed',exitCode:0,attempts:1});await save();return result;}catch(error){const record=owned.findLast(item=>item.phase===name);summary.stages.push({name,status:isUnknown(error)?'unknown':'failed',exitCode:record?.closed?record.exitCode:null,attempts:1});throw error;}}
+          let verifier,manifest,runtimeIdentity,npmIdentity,current;
+          try{
+            assert.equal(process.platform,'win32');assert.equal(process.arch,'x64');assert.equal(process.versions.node,'24.16.0');
+            assert.equal(process.env.WPI_DOWNLOAD_TOKEN,undefined);
+            assert.equal(resolve(process.execPath),resolve(inputs.runtime));
+            assert.equal(resolve(inputs.base),resolve(process.env.WPI_BASE));assert(!resolve(inputs.base).toLowerCase().startsWith(resolve(process.env.GITHUB_WORKSPACE).toLowerCase()+'\\'));
+            assert(resolve(inputs.base).toLowerCase().startsWith(resolve(process.env.RUNNER_TEMP).toLowerCase()+'\\'));
+            for(const [key,value] of Object.entries({package:join(inputs.base,'Tongzhou-0.3.0-preview.18-win32-x64-8a76f3710507'),runtime:join(inputs.base,'runtime','node.exe'),install:join(inputs.base,'installed'),report:join(process.env.RUNNER_TEMP,'tongzhou-windows-package-safe')}))assert.equal(resolve(inputs[key]),resolve(value));
+            await stage('package_preflight',async()=>{
+              assert.equal(hash(await readFile(join(inputs.base,'downloads','Tongzhou-0.3.0-preview.18-win32-x64-8a76f3710507.zip'))),summary.packageSha256);
+              assert.equal(hash(await readFile(join(inputs.base,'downloads','node.zip'))),'edaca9bd58ec8e92037dac4e877d52f6b8f430b81c18b57e264b4e2fb111cd56');
+              verifier=await import(pathToFileURL(join(inputs.package,'source/scripts/distribution/manifest.mjs')).href);
+              ({manifest}=await verifier.verifyPackage(inputs.package));
+              assert.equal(manifest.version,expected.version);assert.equal(manifest.releaseId,expected.release);assert.equal(manifest.target,'win32-x64');assert.equal(manifest.sourceHash,expected.source);
+              assert.equal(manifest.files.length,271);assert.equal(inputs.packageEntries,272);
+              runtimeIdentity=await verifier.verifyPinnedRuntime(inputs.runtime,'win32-x64');npmIdentity=await verifier.verifyPinnedNpm(inputs.runtime,'win32-x64');
+              assert.equal(hash(await readFile(join(inputs.package,'source/package-lock.json'))),expected.lock);
+              const source=manifest.files.filter(file=>file.path.startsWith('source/'));assert.equal(source.length,268);
+              const git=spawnSync('git',['cat-file','--batch'],{cwd:process.env.GITHUB_WORKSPACE,input:source.map(file=>expected.commit+':'+file.path.slice(7)).join('\n')+'\n',maxBuffer:104857600,windowsHide:true});
+              assert.equal(git.status,0);assert(!git.error);let offset=0;
+              for(const file of source){
+                const end=git.stdout.indexOf(10,offset);assert(end>=0);const header=git.stdout.subarray(offset,end).toString('ascii');assert(/^[a-f0-9]{40} blob [0-9]+$/.test(header));
+                const length=Number(header.split(' ')[2]);assert(Number.isSafeInteger(length)&&length<=4194304);offset=end+1;
+                let bytes=git.stdout.subarray(offset,offset+length);assert.equal(bytes.length,length);offset+=length;assert.equal(git.stdout[offset++],10);
+                if(file.path==='source/scripts/distribution/windows/开始使用-Windows.cmd')bytes=Buffer.from(bytes.toString('utf8').replace(/\r?\n/g,'\r\n'));
+                assert.equal(bytes.length,file.size);assert.equal(hash(bytes),file.sha256);assert.equal(file.mode,/\.(command|sh|zsh)$/.test(file.path)?493:420);
+              }
+              assert.equal(offset,git.stdout.length);await absent(join(inputs.install,'current.json'));await absent(join(inputs.install,'preparation.lock'));await portClosed();
+              summary.packageManifestFiles=271;summary.fixedGitSourceFiles=268;summary.runtimeSha256=runtimeIdentity.sha256;summary.pinnedNpmVerified=true;summary.officialRuntimeDirectoriesPreserved=true;
+            });
+            const control=join(inputs.package,'source/scripts/distribution/control.mjs');
+            await stage('normal_prepare',async()=>{
+              summary.counts.prepare++;await save();const run=child([control,'prepare','--package',inputs.package,'--root',inputs.install,'--runtime',inputs.runtime],1500000);
+              const code=await finish(run);assert(run.frames.length>=5);assert.equal(run.frames.at(-1).state,'finished');summary.prepareExitCode=code;
+            });
+            async function prepared(){
+              current=JSON.parse(await readFile(join(inputs.install,'current.json'),'utf8'));assert.equal(current.releaseId,expected.release);assert.equal(current.activationId,current.dataId);assert(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(current.activationId));
+              const release=join(inputs.install,'releases',current.releaseId);const checked=await verifier.verifyPreparedRelease(release,inputs.runtime);
+              assert.equal(checked.manifest.sourceHash,expected.source);assert.equal(checked.receipt.target,'win32-x64');assert.equal(checked.receipt.nodeVersion,'24.16.0');
+              const activation=JSON.parse(await readFile(join(inputs.install,'activations',current.activationId+'.json'),'utf8'));
+              assert.equal(activation.activationId,current.activationId);assert.equal(activation.dataId,current.dataId);assert.equal(activation.releaseId,expected.release);assert.equal(activation.version,expected.version);assert.equal(activation.target,'win32-x64');assert.equal(activation.action,'install');assert.equal(activation.sourceHash,expected.source);assert.equal(activation.preparedHash,checked.receiptHash);assert.equal(activation.runtimeHash,runtimeIdentity.sha256);
+              assert.equal(hash(await readFile(join(release,'source/package-lock.json'))),expected.lock);await verifier.verifyPinnedNpm(inputs.runtime,'win32-x64');
+              const dbPath=join(inputs.install,'data',current.dataId,'data','workbench.sqlite');const stat=await lstat(dbPath);assert(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1);
+              const db=new DatabaseSync(dbPath,{readOnly:true});try{
+                assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok');assert.equal(db.prepare('PRAGMA user_version').get().user_version,20);
+                const count=kind=>db.prepare('SELECT count(*) AS n FROM objects WHERE kind=?').get(kind).n;
+                assert.equal(count('run'),0);assert.equal(count('execution_request'),0);assert.equal(count('user'),0);
+                summary.database={integrity:'ok',schemaVersion:20,runs:0,executionRequests:0,users:0};
+              }finally{db.close();}
+              await absent(join(inputs.install,'data',current.dataId,'server.lock'));await absent(join(inputs.install,'preparation.lock'));await absent(join(inputs.install,'lifecycle.lock'));await portClosed();
+              summary.receiptSha256=checked.receiptHash;summary.dependencies={sha256:checked.receipt.dependencies.sha256,fileCount:checked.receipt.dependencies.fileCount,totalBytes:checked.receipt.dependencies.totalBytes};summary.builtFileCount=checked.receipt.builtFiles.length;summary.activationBound=true;summary.portClosed=true;summary.serviceLockAbsent=true;
+            }
+            await stage('prepared_receipt',prepared);
+            for(let cycle=1;cycle<=2;cycle++){
+              let service;
+              await stage('start_'+cycle,async()=>{summary.counts.start++;summary.portClosed=null;summary.serviceLockAbsent=null;await save();service=child([control,'start','--root',inputs.install,'--runtime',inputs.runtime],120000);await ready(service);});
+              await stage('http_'+cycle,async()=>{
+                summary.counts.http++;await save();const response=await fetch('http://127.0.0.1:4317/',{redirect:'error',signal:AbortSignal.timeout(30000)});assert.equal(response.status,200);
+                const reader=response.body.getReader();let total=0;const chunks=[];try{while(true){const {done,value}=await wait(reader.read(),30000);if(done)break;total+=value.length;assert(total<=1048576);chunks.push(value);}}finally{await reader.cancel();}
+                assert(Buffer.concat(chunks).toString('utf8').includes('/assets/'));summary.httpStatus=200;
+              });
+              await stage('stop_'+cycle,async()=>{
+                summary.counts.stop++;await save();assert(!service.closed);service.proc.stdin.end('stop\n');const code=await finish(service);assert(service.frames.some(frame=>frame.state==='stopped'));summary.normalStopExitCodes??=[];summary.normalStopExitCodes.push(code);await prepared();
+              });
+            }
+            await stage('final_binding_and_storage',prepared);
+            assert.equal(summary.counts.prepare,1);assert.equal(summary.counts.start,2);assert.equal(summary.counts.stop,2);assert.equal(summary.counts.http,2);
+            summary.status='passed';summary.phase='finished';summary.failureKind=null;summary.zeroExecutionRecordsVerified=true;summary.allOwnedControlProcessesExited=owned.every(item=>item.closed&&item.exitCode===0);assert(summary.allOwnedControlProcessesExited);summary.liveOwnedControlProcess=false;summary.finalProcessState='closed';summary.ownedControlProcesses=owned.map(item=>({phase:item.phase,hasExited:item.closed,exitCode:item.exitCode,processKilled:false}));await save();
+            console.log('Fixed preview.18 package preparation and two normal start-stop cycles passed. No desktop or Agent acceptance.');
+          }catch(error){
+            summary.status=isUnknown(error)?'unknown':'failed';summary.failureKind=isUnknown(error)?'deadline_unknown':'fixed_stage_failed';summary.phase=currentPhase;
+            summary.ownedControlProcesses=owned.map(item=>({phase:item.phase,pid:Number.isInteger(item.proc.pid)?item.proc.pid:null,hasExited:item.closed,exitCode:item.closed?item.exitCode:null,processKilled:false}));
+            summary.liveOwnedControlProcess=owned.some(item=>Number.isInteger(item.proc.pid)&&!item.closed);
+            if(summary.liveOwnedControlProcess){summary.portClosed=null;summary.serviceLockAbsent=null;summary.finalProcessState='unknown';}
+            await save();console.log('Fixed package acceptance stopped once. No automatic retry; no raw diagnostics published.');
+            // No process kill, second prepare, or subsequent start is attempted.
+            // Any live process is unknown; hosted runner teardown is not normal-stop evidence.
+            process.exit(1);
+          }
+          '@
+          $helperPath = Join-Path $env:WPI_BASE 'package-install-ci.mjs'
+          if (Test-Path -LiteralPath $helperPath) { throw 'Fresh helper path already exists.' }
+          [IO.File]::WriteAllText($helperPath,$helper,[Text.UTF8Encoding]::new($false))
+          $fixedRuntime = (Get-Content -LiteralPath (Join-Path $env:WPI_BASE 'inputs.json') -Raw -Encoding utf8 | ConvertFrom-Json).runtime
+          if ((Get-FileHash -LiteralPath $fixedRuntime -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b3094d0b49f9ad602262a9921551737bb97637c05dd357a06ae98188d7290aa3') { throw 'Fixed runtime changed before helper launch.' }
+          & $fixedRuntime $helperPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload only the closed safe result
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-preview18-package-install-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tongzhou-windows-package-safe/summary.json
+          if-no-files-found: warn
+          retention-days: 7
+          include-hidden-files: false
